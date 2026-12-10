@@ -1,0 +1,56 @@
+name: "Infrastructure CI/CD (OpenTofu)"
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'environments/**'
+      - 'modules/**'
+  push:
+    branches: [main]
+    paths:
+      - 'environments/**'
+      - 'modules/**'
+
+permissions:
+  id-token: write   # Necesario para pedir el token OIDC a GitHub
+  contents: read
+  pull-requests: write
+
+jobs:
+  opentofu:
+    name: "Plan & Apply (dev)"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: environments/dev
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Autenticar con AWS vía OIDC (sin llaves estáticas)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Instalar OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.13.11
+
+      - name: Verificar formato y sintaxis
+        run: |
+          tofu fmt -check -recursive
+          tofu init
+          tofu validate
+
+      - name: OpenTofu Plan
+        id: plan
+        if: github.event_name == 'pull_request'
+        run: tofu plan -no-color
+
+      - name: OpenTofu Apply (solo en merge a main)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: tofu apply -auto-approve
