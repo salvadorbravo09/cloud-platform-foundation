@@ -25,6 +25,7 @@ provider "aws" {
         Project     = "cloud-platform-foundation"
         Environment = "dev"
         ManagedBy   = "OpenTofu"
+        Owner       = "salvadorbravo09"
         }
     }
 }
